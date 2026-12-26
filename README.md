@@ -13,6 +13,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 ## Features
 
 ### 1. Visual Schema Builder
+* **Templates**: Start from an E-Commerce, FinTech, Healthcare, or Social Media schema, or use *Load Sample* for a store with its data already generated.
 * **Entity Management**: Visually construct tables (entities) and define custom columns.
 * **Inline Renaming**: Double-click table headers to dynamically edit names with alphanumeric validation.
 * **Relations Mapping**: Model 1-to-many relationships by setting fields to `Foreign Key` targets referencing other tables.
@@ -211,6 +212,7 @@ synq/
 │   │   ├── mockApiServer.ts    # REST routing, validation & chaos injection
 │   │   ├── telemetry.ts        # Histogram, throughput & percentile aggregation
 │   │   ├── exporters.ts        # CSV, JSON, SQL file download builders
+│   │   ├── templates.ts        # Ready-made starter schemas
 │   │   ├── typeExporter.ts     # TypeScript interface generation
 │   │   └── codeGenerators.ts   # cURL / fetch / axios / python / rust snippets
 │   └── store/
@@ -227,7 +229,7 @@ synq/
 
 * **v1.0 — Shipped**: Visual schema builder, relational synthetic data engine, data grid with JSON/CSV/SQL export, and the mock REST sandbox.
 * **v2.0 — Shipped**: Chaos & fault injection studio, statistical distributions, live observability dashboard, and multi-language exporters.
-* **v3.0 — Planned**: Drag-and-drop visual node canvas, AI natural-language schema generation, schema preset library, and a mock WebSocket/SSE event simulator.
+* **v3.0 — Planned**: Drag-and-drop visual node canvas, AI natural-language schema generation, and a mock WebSocket/SSE event simulator.
 
 ---
 

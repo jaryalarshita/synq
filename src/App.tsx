@@ -26,6 +26,12 @@ export default function App() {
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [isAboutOpen, setIsAboutOpen] = useState(false)
 
+  // Rows can exist without a selection (after a reload, or when the sample is
+  // loaded from the Schema Builder), so fall back to the first entity.
+  const previewEntityId = entities.some((ent) => ent.id === selectedPreviewEntityId)
+    ? selectedPreviewEntityId
+    : entities[0]?.id ?? null
+
   const handleGenerate = () => {
     setErrorMsg('')
     setIsGenerating(true)
@@ -222,7 +228,7 @@ export default function App() {
                 <div className="data-preview-sidebar glass-card">
                   {entities.map((entity) => {
                     const rowCount = generatedData[entity.id]?.length || 0
-                    const isActive = selectedPreviewEntityId === entity.id
+                    const isActive = previewEntityId === entity.id
                     return (
                       <button
                         key={entity.id}
@@ -238,10 +244,10 @@ export default function App() {
 
                 {/* Data Preview content */}
                 <div className="data-preview-content">
-                  {selectedPreviewEntityId && (
+                  {previewEntityId && (
                     // key remounts the grid on entity switch, resetting its
                     // internal search/sort/pagination state for free.
-                    <DataGrid key={selectedPreviewEntityId} entityId={selectedPreviewEntityId} />
+                    <DataGrid key={previewEntityId} entityId={previewEntityId} />
                   )}
                 </div>
               </div>
@@ -258,7 +264,7 @@ export default function App() {
       <ExportModal
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
-        activeEntityId={selectedPreviewEntityId}
+        activeEntityId={previewEntityId}
       />
 
       {/* Footer */}

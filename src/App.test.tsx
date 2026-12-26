@@ -16,3 +16,16 @@ describe('App — unsaved data notice', () => {
     expect(screen.getByText(/too large for browser storage/)).toBeInTheDocument()
   })
 })
+
+describe('App — data preview selection', () => {
+  it('shows the first entity when rows exist but nothing was selected', () => {
+    useSynqStore.setState({
+      activeTab: 'data',
+      entities: [{ id: 'u', name: 'Users', fields: [{ id: 'f', name: 'city', type: 'string' }] }],
+      generatedData: { u: [{ id: 'u1', city: 'Oslo' }] }
+    })
+    render(<App />)
+
+    expect(screen.getByText('Oslo')).toBeInTheDocument()
+  })
+})
