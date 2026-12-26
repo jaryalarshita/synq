@@ -82,7 +82,11 @@ function getCurlSnippet(method: 'GET' | 'POST', fullUrl: string, body?: string):
     singleLineBody = body || ''
   }
 
-  return `curl -X POST "${fullUrl}" \\\n  -H "Content-Type: application/json" \\\n  -d '${singleLineBody}'`
+  // A single-quoted shell string can't contain a quote, so close it, add an
+  // escaped quote, and reopen.
+  const shellBody = singleLineBody.replace(/'/g, "'\\''")
+
+  return `curl -X POST "${fullUrl}" \\\n  -H "Content-Type: application/json" \\\n  -d '${shellBody}'`
 }
 
 function getFetchSnippet(method: 'GET' | 'POST', fullUrl: string, body?: string): string {

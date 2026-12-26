@@ -83,8 +83,14 @@ export function entityToInterface(entity: Entity, entities: Entity[]): string {
 /**
  * Renders the whole schema as a .ts module. Entities are emitted in dependency
  * order so a referenced interface is declared before the one referencing it.
+ *
+ * Pass the full schema as `allEntities` when exporting a subset, so foreign
+ * keys pointing outside that subset still resolve to their target's name.
  */
-export function generateTypeScriptInterfaces(entities: Entity[]): string {
+export function generateTypeScriptInterfaces(
+  entities: Entity[],
+  allEntities: Entity[] = entities
+): string {
   if (entities.length === 0) {
     return '// No entities defined in this schema.\n'
   }
@@ -105,6 +111,6 @@ export function generateTypeScriptInterfaces(entities: Entity[]): string {
     ordered = entities
   }
 
-  const blocks = ordered.map((entity) => entityToInterface(entity, entities))
+  const blocks = ordered.map((entity) => entityToInterface(entity, allEntities))
   return `${header.join('\n')}${blocks.join('\n\n')}\n`
 }

@@ -94,6 +94,31 @@ function formatSQLValue(value: any, type: string): string {
 }
 
 /**
+ * Words that can't be used as bare identifiers in at least one common SQL
+ * database, limited to ones plausible as a table or column name.
+ */
+const SQL_RESERVED_WORDS = new Set(
+  `all analyze and any array as asc between both by case cast check collate column constraint
+  create cross current_date current_time current_timestamp current_user database default delete
+  desc describe distinct drop else end except exists explain false fetch for foreign from
+  function grant group groups having in index inner insert intersect interval into is join key
+  keys leading left like limit lock match natural not null offset on only or order outer over
+  partition primary procedure range rank read recursive references release rename repeat replace
+  returning right row rows schema select session_user set some system table then to trailing
+  transaction trigger true union unique update usage use user using values view when where
+  window with write`.split(/\s+/)
+)
+
+/**
+ * Quotes an identifier only when it is a reserved word. Quoting everything
+ * would make names case-sensitive in Postgres and break inserts into tables
+ * that were created with unquoted camelCase columns.
+ */
+function formatSQLIdentifier(name: string): string {
+  return SQL_RESERVED_WORDS.has(name.toLowerCase()) ? `"${name}"` : name
+}
+
+/**
  * Exports generated data to a SQL file containing ordered INSERT statements.
  * It uses topological sorting (getGenerationOrder) to prevent foreign key errors.
  */
@@ -125,7 +150,7 @@ export function exportToSQL(
     for (let i = 0; i < rows.length; i += chunkSize) {
       const chunkRows = rows.slice(i, i + chunkSize)
       
-      const insertHeader = `INSERT INTO ${tableName} (${columns.join(', ')}) VALUES`
+      const insertHeader = `INSERT INTO ${formatSQLIdentifier(tableName)} (${columns.map(formatSQLIdentifier).join(', ')}) VALUES`
       const valuesLines = chunkRows.map((row) => {
         const fieldValues = columns.map((colName) => {
           if (colName === 'id') {

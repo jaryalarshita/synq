@@ -173,3 +173,11 @@ describe('generateCodeSnippets — placeholder host', () => {
     }
   })
 })
+
+describe('generateCodeSnippets — shell escaping', () => {
+  it('escapes apostrophes in a curl body', () => {
+    const { curl } = generateCodeSnippets('POST', '/api/users', '{"name":"O\'Brien"}')
+
+    expect(curl).toContain(`-d '{"name":"O'\\''Brien"}'`)
+  })
+})
