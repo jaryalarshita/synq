@@ -191,3 +191,19 @@ describe('ExportModal — single-table foreign keys', () => {
     expect((exportToFile as any).mock.calls[0][0]).toContain('FK -> Parents.id')
   })
 })
+
+describe('ExportModal — mock API', () => {
+  it('downloads one handlers file covering every table', async () => {
+    const user = userEvent.setup()
+    renderModal()
+
+    await user.click(screen.getByText('Mock API (MSW)'))
+    expect(screen.queryByText('Dataset Scope')).not.toBeInTheDocument()
+    await user.click(screen.getByText('Download Files'))
+
+    const [content, fileName] = (exportToFile as any).mock.calls[0]
+    expect(fileName).toBe('handlers.js')
+    expect(content).toContain('"users":')
+    expect(content).toContain('"orders":')
+  })
+})

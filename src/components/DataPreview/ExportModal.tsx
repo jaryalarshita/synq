@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { X, Download, FileText, Database as SqlIcon, Code, FileType2 } from 'lucide-react'
+import { X, Download, FileText, Database as SqlIcon, Code, FileType2, Globe } from 'lucide-react'
 import { useSynqStore } from '../../store/useSynqStore'
 import { exportToJSON, exportToCSV, exportToSQL, exportToFile } from '../../engine/exporters'
+import { generateMswHandlers } from '../../engine/mswExporter'
 import { generateTypeScriptInterfaces } from '../../engine/typeExporter'
 
 interface ExportModalProps {
@@ -11,9 +12,9 @@ interface ExportModalProps {
 }
 
 export default function ExportModal({ isOpen, onClose, activeEntityId }: ExportModalProps) {
-  const { entities, generatedData } = useSynqStore()
+  const { entities, generatedData, chaosConfig } = useSynqStore()
 
-  const [format, setFormat] = useState<'json' | 'csv' | 'sql' | 'ts'>('json')
+  const [format, setFormat] = useState<'json' | 'csv' | 'sql' | 'ts' | 'msw'>('json')
   const [scope, setScope] = useState<'active' | 'all'>('active')
 
   if (!isOpen) return null
@@ -57,6 +58,9 @@ export default function ExportModal({ isOpen, onClose, activeEntityId }: ExportM
       const target = scope === 'active' ? [activeEntity] : entities
       const fileName = scope === 'active' ? `${activeEntity.name.toLowerCase()}.ts` : `${datasetName}.ts`
       exportToFile(generateTypeScriptInterfaces(target, entities), fileName, 'text/plain;charset=utf-8;')
+    } else if (format === 'msw') {
+      const content = generateMswHandlers(entities, generatedData, chaosConfig)
+      exportToFile(content, 'handlers.js', 'text/javascript;charset=utf-8;')
     } else if (format === 'sql') {
       if (scope === 'active') {
         exportToSQL([activeEntity], generatedData, `${activeEntity.name.toLowerCase()}_data.sql`)
@@ -115,41 +119,58 @@ export default function ExportModal({ isOpen, onClose, activeEntityId }: ExportM
                 <span className="format-title">TypeScript</span>
                 <span className="format-desc">Interface definitions</span>
               </div>
+              <div
+                className={`format-card format-card-wide ${format === 'msw' ? 'active' : ''}`}
+                onClick={() => setFormat('msw')}
+              >
+                <Globe size={20} className="format-icon" />
+                <span className="format-title">Mock API (MSW)</span>
+                <span className="format-desc">Use this data and chaos in your own app</span>
+              </div>
             </div>
           </div>
 
-          {/* Scope selection */}
-          <div className="form-group">
-            <label>Dataset Scope</label>
-            <div className="export-scope-selector">
-              <div
-                className={`scope-option ${scope === 'active' ? 'active' : ''}`}
-                onClick={() => setScope('active')}
-              >
-                <div className="radio-dot"></div>
-                <div className="scope-details">
-                  <span className="scope-title">Active Table only ({activeEntity.name})</span>
-                  <span className="scope-desc">Download records generated for this model.</span>
+          {/* Scope selection. The mock API always covers every table, because
+              foreign keys are checked against their parent tables. */}
+          {format === 'msw' ? (
+            <p className="export-note">
+              Downloads one handlers file for Mock Service Worker with every table, its routes and
+              {chaosConfig.enabled ? ' your current chaos settings' : ' a normal network delay (Chaos Studio is off)'}.
+              Setup steps are at the top of the file.
+            </p>
+          ) : (
+            <div className="form-group">
+              <label>Dataset Scope</label>
+              <div className="export-scope-selector">
+                <div
+                  className={`scope-option ${scope === 'active' ? 'active' : ''}`}
+                  onClick={() => setScope('active')}
+                >
+                  <div className="radio-dot"></div>
+                  <div className="scope-details">
+                    <span className="scope-title">Active Table only ({activeEntity.name})</span>
+                    <span className="scope-desc">Download records generated for this model.</span>
+                  </div>
                 </div>
-              </div>
-              <div
-                className={`scope-option ${scope === 'all' ? 'active' : ''}`}
-                onClick={() => setScope('all')}
-              >
-                <div className="radio-dot"></div>
-                <div className="scope-details">
-                  <span className="scope-title">All schema tables ({entities.length})</span>
-                  <span className="scope-desc">
-                    {format === 'sql'
-                      ? 'Exports all tables sorted topologically to satisfy foreign key rules.'
-                      : format === 'ts'
-                        ? 'Exports an interface for every entity in one .ts module.'
-                        : 'Downloads all model datasets.'}
-                  </span>
+                <div
+                  className={`scope-option ${scope === 'all' ? 'active' : ''}`}
+                  onClick={() => setScope('all')}
+                >
+                  <div className="radio-dot"></div>
+                  <div className="scope-details">
+                    <span className="scope-title">All schema tables ({entities.length})</span>
+                    <span className="scope-desc">
+                      {format === 'sql'
+                        ? 'Exports all tables sorted topologically to satisfy foreign key rules.'
+                        : format === 'ts'
+                          ? 'Exports an interface for every entity in one .ts module.'
+                          : 'Downloads all model datasets.'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           <div className="modal-actions" style={{ marginTop: 'var(--spacing-lg)' }}>
             <button type="button" className="btn btn-secondary" onClick={onClose}>
