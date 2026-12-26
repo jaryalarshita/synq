@@ -90,6 +90,8 @@ interface SynqState {
   /** False when the browser refused to save the rows, so a reload loses them. */
   isDataSaved: boolean
   chaosConfig: ChaosConfig
+  /** Replaces the whole schema, discarding rows that belonged to the old one. */
+  loadSchema: (entities: Entity[], generatedData?: Record<string, any[]>) => void
   addEntity: (name: string) => void
   updateEntityName: (id: string, name: string) => void
   deleteEntity: (id: string) => void
@@ -162,6 +164,8 @@ export const useSynqStore = create<SynqState>()(
     (set) => ({
       entities: [],
       generatedData: {},
+
+      loadSchema: (entities, generatedData = {}) => set({ entities, generatedData }),
 
       addEntity: (name) => set((state) => ({
         entities: [

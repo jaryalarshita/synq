@@ -27,7 +27,7 @@ function includesWord(words: string[], candidates: string[]): boolean {
 const PRODUCT_WORDS = ['product', 'item']
 const COMPANY_WORDS = [
   'company', 'companies', 'org', 'organization', 'organisation', 'business', 'vendor',
-  'supplier', 'brand', 'hotel', 'restaurant', 'store', 'shop'
+  'supplier', 'merchant', 'brand', 'hotel', 'restaurant', 'store', 'shop'
 ]
 const CATEGORY_WORDS = ['category', 'categories', 'department']
 
@@ -57,6 +57,7 @@ function generateTextByName(words: string[], entityName: string): string {
 
   if (has('title', 'subject', 'headline', 'subtitle')) return faker.lorem.sentence({ min: 3, max: 6 })
   if (has('desc', 'description', 'bio', 'biography', 'summary')) return faker.lorem.paragraph()
+  if (has('content', 'body', 'message', 'comment', 'note', 'caption')) return faker.lorem.sentence()
   if (has('phone', 'tel', 'telephone', 'mobile') || joined.includes('phone')) return faker.phone.number()
   if (has('email')) return faker.internet.email().toLowerCase()
   if (has('ip')) return faker.internet.ip()
