@@ -71,13 +71,28 @@ function generateTextByName(words: string[], entityName: string): string {
   return faker.lorem.word()
 }
 
+/** Draws from Faker's generator so distributions follow the same seed. */
+const seededRandom = () => faker.number.float()
+
+/**
+ * "Now" for seeded runs. Dates are generated relative to this, so the real
+ * clock would make the same seed give different dates tomorrow.
+ */
+const SEEDED_REF_DATE = new Date('2026-01-01T00:00:00Z')
+
+export interface GenerateOptions {
+  /** Same seed and schema give identical data; null or unset is random. */
+  seed?: number | null
+}
+
 /**
  * Generates a realistic mock value based on the schema field type and optional metadata.
  */
 function generateFieldValue(
   field: SchemaField,
   generatedData: Record<string, any[]>,
-  entityName: string
+  entityName: string,
+  refDate: Date
 ): any {
   const words = splitWords(field.name)
   const hasWord = (...candidates: string[]) => includesWord(words, candidates)
@@ -92,7 +107,7 @@ function generateFieldValue(
     case 'number':
       // An explicit distribution wins over the name-based heuristics below.
       if (field.distribution) {
-        return Math.round(sampleDistribution(field.distribution))
+        return Math.round(sampleDistribution(field.distribution, seededRandom))
       }
       if (hasWord('age')) {
         return faker.number.int({ min: 18, max: 80 })
@@ -111,13 +126,13 @@ function generateFieldValue(
     case 'currency':
       if (field.distribution) {
         // Currency keeps two decimal places rather than rounding to an integer.
-        return Math.round(sampleDistribution(field.distribution) * 100) / 100
+        return Math.round(sampleDistribution(field.distribution, seededRandom) * 100) / 100
       }
       return parseFloat(faker.finance.amount({ min: 5, max: 2000, dec: 2 }))
 
     case 'date':
       // Return YYYY-MM-DD
-      return faker.date.past({ years: 2 }).toISOString().split('T')[0]
+      return faker.date.past({ years: 2, refDate }).toISOString().split('T')[0]
 
     case 'boolean':
       return faker.datatype.boolean()
@@ -125,7 +140,7 @@ function generateFieldValue(
     case 'enum':
       if (field.options && field.options.length > 0) {
         // Weighted when configured, otherwise an even pick across the options.
-        const index = pickWeightedIndex(field.weights, field.options.length)
+        const index = pickWeightedIndex(field.weights, field.options.length, seededRandom)
         return field.options[index]
       }
       return null
@@ -162,13 +177,21 @@ function generateFieldValue(
 }
 
 /**
- * Main engine entry point. Generates N records for each entity in dependency-resolved order.
+ * Main engine entry point. Generates records for each entity in dependency-resolved
+ * order: the entity's own row count if it has one, otherwise `defaultCount`.
  */
 export function generateSyntheticData(
   entities: Entity[],
-  recordCount: number
+  defaultCount: number,
+  { seed }: GenerateOptions = {}
 ): Record<string, any[]> {
   if (entities.length === 0) return {}
+
+  // Faker is a shared instance, so an unseeded run must re-randomise it or it
+  // would carry on from an earlier seed.
+  const isSeeded = seed !== null && seed !== undefined
+  faker.seed(isSeeded ? seed : undefined)
+  const refDate = isSeeded ? SEEDED_REF_DATE : new Date()
 
   // 1. Resolve generation order (detects circular references)
   const orderedEntities = getGenerationOrder(entities)
@@ -177,15 +200,16 @@ export function generateSyntheticData(
   // 2. Generate records for each entity in order
   for (const entity of orderedEntities) {
     const rows: any[] = []
-    
-    for (let i = 0; i < recordCount; i++) {
+    const rowCount = entity.rowCount ?? defaultCount
+
+    for (let i = 0; i < rowCount; i++) {
       const record: Record<string, any> = {
         id: faker.string.uuid() // Every record has a standard UUID primary key 'id'
       }
 
       // Generate configured fields
       for (const field of entity.fields) {
-        record[field.name] = generateFieldValue(field, generatedData, entity.name)
+        record[field.name] = generateFieldValue(field, generatedData, entity.name, refDate)
       }
 
       rows.push(record)

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EntityCard from './EntityCard'
 import { useSynqStore } from '../../store/useSynqStore'
@@ -72,5 +72,21 @@ describe('EntityCard — delete', () => {
     await user.click(screen.getByTitle('Delete Entity'))
 
     expect(getEntity('a')).toBeUndefined()
+  })
+})
+
+describe('EntityCard — row count', () => {
+  it('clamps to the limit and returns to the default when cleared', () => {
+    const { rerender } = render(
+      <EntityCard entity={userA} onAddFieldClick={vi.fn()} onEditFieldClick={vi.fn()} />
+    )
+    const input = screen.getByLabelText('Rows to generate')
+
+    fireEvent.change(input, { target: { value: '5000' } })
+    expect(getEntity('a')?.rowCount).toBe(1000)
+
+    rerender(<EntityCard entity={getEntity('a')!} onAddFieldClick={vi.fn()} onEditFieldClick={vi.fn()} />)
+    fireEvent.change(input, { target: { value: '' } })
+    expect(getEntity('a')?.rowCount).toBeUndefined()
   })
 })

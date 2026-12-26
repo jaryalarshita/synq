@@ -53,7 +53,7 @@ describe('SchemaCanvas — starting points', () => {
 
     const { entities, generatedData } = useSynqStore.getState()
     expect(entities).toHaveLength(4)
-    expect(entities.every((e) => generatedData[e.id].length === 100)).toBe(true)
+    expect(entities.every((e) => generatedData[e.id].length === e.rowCount)).toBe(true)
   })
 
   it('clears the schema only after confirmation', async () => {

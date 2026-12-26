@@ -844,6 +844,19 @@ body {
   padding: 6px var(--spacing-sm);
 }
 
+.seed-input {
+  width: 100px;
+}
+
+.control-group label {
+  white-space: nowrap;
+}
+
+.entity-row-count {
+  justify-content: space-between;
+  margin-bottom: var(--spacing-sm);
+}
+
 .animate-spin {
   animation: spin 1s linear infinite;
 }
