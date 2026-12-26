@@ -371,6 +371,16 @@ body {
   line-height: 1.4;
 }
 
+.format-card-wide {
+  grid-column: 1 / -1;
+}
+
+.export-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -1146,7 +1156,7 @@ body {
 /* Export Modal Selector UI */
 .export-format-selector {
   display: grid;
-  /* Four formats: two rows of two rather than a cramped single row */
+  /* Two per row, with the mock API on a full row of its own */
   grid-template-columns: repeat(2, 1fr);
   gap: var(--spacing-sm);
   margin-top: var(--spacing-xs);

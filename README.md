@@ -39,6 +39,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
   * `GET /api/[entity]` (supports pagination: `?limit=10&page=2`, global searches `?search=john`, and exact column filters `?role=admin`)
   * `GET /api/[entity]/:id` (record primary-key lookups)
   * `POST /api/[entity]` (validates JSON payload format/types, required fields, and foreign-key references, injects new UUID, appends records to local state, and returns `201 Created`)
+* **Use it from your own app**: Export the API as a [Mock Service Worker](https://mswjs.io) handlers file. Your app's own `fetch('/api/orders')` calls then get your generated data, with the same routes, validation, latency, and injected errors. No server needed.
 * **Timing & Latency**: Simulates network response times (80ms - 240ms delay) using performance timers.
 * **Code Generator**: Outputs ready-to-adapt client snippets for the selected endpoint — see *Multi-Language Code Export* below.
 
@@ -55,7 +56,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 
 ### 7. Live Traffic & Observability Dashboard
 * **Headline metrics**: Request count, success rate, average/min/max latency, p95, and chaos-injected totals.
-* **Hand-rolled SVG charts**: Throughput over time, a fixed-band latency histogram, and a status-family breakdown — written directly rather than pulling in a charting library, keeping the initial bundle under 210 kB.
+* **Hand-rolled SVG charts**: Throughput over time, a fixed-band latency histogram, and a status-family breakdown — written directly rather than pulling in a charting library, saving roughly 100 kB.
 * **Capped telemetry**: The request log is FIFO-limited so persisted state cannot grow without bound.
 
 ### 8. Multi-Language Code Export
@@ -65,7 +66,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 ### 9. Workspace Persistence & Responsive UI
 * **Session Persistence**: Schemas, generated datasets, chaos settings, telemetry, and your active tab are saved to `localStorage`, so a refresh restores your workspace exactly.
 * **Responsive Layout**: Breakpoints collapse the side-by-side panes into stacked columns on tablets, and reduce the navigation to icons on small screens.
-* **Deferred Loading**: The Faker engine is code-split into its own chunk and fetched only when you generate data, keeping the initial bundle around 208 kB.
+* **Deferred Loading**: The Faker engine is code-split into its own chunk and fetched only when you generate data, keeping it out of the initial bundle.
 
 ---
 
@@ -77,7 +78,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 * **Synthetic Engine**: @faker-js/faker
 * **Styling**: Vanilla CSS (custom properties, glassmorphism, responsive grid layouts)
 * **Charts**: Hand-authored SVG — no charting dependency
-* **Testing**: Vitest + React Testing Library (239 tests), linted and built in CI
+* **Testing**: Vitest + React Testing Library, linted and built in CI
 
 ---
 
@@ -118,7 +119,7 @@ and "these weights produce this distribution" possible at all.
 ### Deferring one module cut the initial bundle by two thirds
 Faker accounted for most of the initial bundle, despite only being needed when the user
 actually clicks *Generate Data*. Moving it behind a **dynamic import** took the entry chunk
-from 601 kB to 185 kB at the time; it sits around 208 kB today after three further
+from 601 kB to 185 kB at the time; it sits around 224 kB today after several further
 milestones, with Faker's ~420 kB still loaded only on demand. The split required extracting
 the faker-free dependency-graph logic into its own module first — otherwise the SQL exporter,
 which only needs the topological sort, would have dragged the entire data library back into
@@ -215,6 +216,7 @@ synq/
 │   │   ├── telemetry.ts        # Histogram, throughput & percentile aggregation
 │   │   ├── exporters.ts        # CSV, JSON, SQL file download builders
 │   │   ├── templates.ts        # Ready-made starter schemas
+│   │   ├── mswExporter.ts      # Mock Service Worker handlers for use in other apps
 │   │   ├── typeExporter.ts     # TypeScript interface generation
 │   │   └── codeGenerators.ts   # cURL / fetch / axios / python / rust snippets
 │   └── store/
