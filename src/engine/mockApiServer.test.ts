@@ -214,3 +214,38 @@ describe('simulateApiRequest — chaos injection', () => {
     expect(res.status).toBe(200)
   })
 })
+
+describe('simulateApiRequest — POST integrity', () => {
+  const ordersEntity: Entity = {
+    id: 'entity-orders',
+    name: 'Orders',
+    fields: [{ id: 'f-user', name: 'userId', type: 'foreign_key', referenceEntityId: usersEntity.id }]
+  }
+  const post = (path: string, body: unknown, addRecord = vi.fn()) =>
+    simulateApiRequest('POST', path, JSON.stringify(body), [usersEntity, ordersEntity], generatedData, addRecord)
+
+  it('rejects missing and null fields without persisting', async () => {
+    const addRecord = vi.fn()
+    const res = await post('/api/users', { email: null, age: 22 }, addRecord)
+
+    expect(res.status).toBe(400)
+    expect(Object.keys(res.data.details)).toEqual(['email', 'role'])
+    expect(addRecord).not.toHaveBeenCalled()
+  })
+
+  it('rejects a foreign key that matches no parent record', async () => {
+    const res = await post('/api/orders', { userId: 'nope' })
+
+    expect(res.status).toBe(400)
+    expect(res.data.details.userId).toContain('No Users record')
+  })
+
+  it('accepts a foreign key that points at a real parent record', async () => {
+    expect((await post('/api/orders', { userId: 'u1' })).status).toBe(201)
+  })
+
+  it('rejects a body that is not an object', async () => {
+    expect((await post('/api/users', null)).status).toBe(400)
+    expect((await post('/api/users', [])).status).toBe(400)
+  })
+})

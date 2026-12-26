@@ -7,14 +7,79 @@ import { sampleDistribution, pickWeightedIndex } from './distributions'
 // that want both ordering and generation.
 export { getGenerationOrder }
 
+/** Splits `product_name` / `productName` into lowercase words. */
+function splitWords(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+/**
+ * Matches whole words (or their simple plural) rather than substrings, so
+ * "hotel" isn't read as "tel" nor "percentage" as "age".
+ */
+function includesWord(words: string[], candidates: string[]): boolean {
+  return words.some((word) => candidates.some((c) => word === c || word === `${c}s`))
+}
+
+const PRODUCT_WORDS = ['product', 'item']
+const COMPANY_WORDS = [
+  'company', 'companies', 'org', 'organization', 'organisation', 'business', 'vendor',
+  'supplier', 'brand', 'hotel', 'restaurant', 'store', 'shop'
+]
+const CATEGORY_WORDS = ['category', 'categories', 'department']
+
+/** Picks a text generator from the words in a string field's name. */
+function generateTextByName(words: string[], entityName: string): string {
+  const has = (...candidates: string[]) => includesWord(words, candidates)
+  const joined = words.join('')
+
+  if (joined.includes('username') || has('handle')) return faker.internet.username()
+
+  if (joined.endsWith('name')) {
+    if (has('first', 'firstname')) return faker.person.firstName()
+    if (has('last', 'lastname', 'surname')) return faker.person.lastName()
+    if (has('file', 'filename')) return faker.system.fileName()
+    if (has('city')) return faker.location.city()
+    if (has('country')) return faker.location.country()
+    if (has('street')) return faker.location.street()
+
+    // A bare "name" says nothing by itself, so the table supplies the context:
+    // Products.name is a product, Users.name is a person.
+    const subject = joined === 'name' ? splitWords(entityName) : words
+    if (includesWord(subject, PRODUCT_WORDS)) return faker.commerce.productName()
+    if (includesWord(subject, COMPANY_WORDS)) return faker.company.name()
+    if (includesWord(subject, CATEGORY_WORDS)) return faker.commerce.department()
+    return faker.person.fullName()
+  }
+
+  if (has('title', 'subject', 'headline', 'subtitle')) return faker.lorem.sentence({ min: 3, max: 6 })
+  if (has('desc', 'description', 'bio', 'biography', 'summary')) return faker.lorem.paragraph()
+  if (has('phone', 'tel', 'telephone', 'mobile') || joined.includes('phone')) return faker.phone.number()
+  if (has('email')) return faker.internet.email().toLowerCase()
+  if (has('ip')) return faker.internet.ip()
+  if (has('city', 'cities')) return faker.location.city()
+  if (has('country', 'countries')) return faker.location.country()
+  if (joined.includes('address') || has('street')) return faker.location.streetAddress()
+  if (has(...COMPANY_WORDS)) return faker.company.name()
+  if (has(...PRODUCT_WORDS)) return faker.commerce.productName()
+  if (has(...CATEGORY_WORDS)) return faker.commerce.department()
+
+  return faker.lorem.word()
+}
+
 /**
  * Generates a realistic mock value based on the schema field type and optional metadata.
  */
 function generateFieldValue(
   field: SchemaField,
-  generatedData: Record<string, any[]>
+  generatedData: Record<string, any[]>,
+  entityName: string
 ): any {
-  const nameLower = field.name.toLowerCase()
+  const words = splitWords(field.name)
+  const hasWord = (...candidates: string[]) => includesWord(words, candidates)
 
   switch (field.type) {
     case 'uuid':
@@ -28,13 +93,16 @@ function generateFieldValue(
       if (field.distribution) {
         return Math.round(sampleDistribution(field.distribution))
       }
-      if (nameLower.includes('age')) {
+      if (hasWord('age')) {
         return faker.number.int({ min: 18, max: 80 })
       }
-      if (nameLower.includes('quantity') || nameLower.includes('qty') || nameLower.includes('count')) {
+      if (hasWord('percent', 'percentage', 'pct')) {
+        return faker.number.int({ min: 0, max: 100 })
+      }
+      if (hasWord('quantity', 'qty', 'count', 'discount')) {
         return faker.number.int({ min: 1, max: 100 })
       }
-      if (nameLower.includes('year')) {
+      if (hasWord('year')) {
         return faker.number.int({ min: 2000, max: 2026 })
       }
       return faker.number.int({ min: 1, max: 99999 })
@@ -88,28 +156,7 @@ function generateFieldValue(
         }
         return faker.helpers.fromRegExp(field.pattern)
       }
-      if (nameLower.includes('username') || nameLower.includes('handle')) {
-        return faker.internet.username()
-      }
-      if (nameLower.includes('name')) {
-        return faker.person.fullName()
-      }
-      if (nameLower.includes('title') || nameLower.includes('subject') || nameLower.includes('headline')) {
-        return faker.lorem.sentence({ min: 3, max: 6 })
-      }
-      if (nameLower.includes('desc') || nameLower.includes('bio') || nameLower.includes('summary')) {
-        return faker.lorem.paragraph()
-      }
-      if (nameLower.includes('phone') || nameLower.includes('tel')) {
-        return faker.phone.number()
-      }
-      if (nameLower.includes('address') || nameLower.includes('city') || nameLower.includes('street')) {
-        return faker.location.streetAddress()
-      }
-      if (nameLower.includes('company') || nameLower.includes('org')) {
-        return faker.company.name()
-      }
-      return faker.lorem.word()
+      return generateTextByName(words, entityName)
   }
 }
 
@@ -137,7 +184,7 @@ export function generateSyntheticData(
 
       // Generate configured fields
       for (const field of entity.fields) {
-        record[field.name] = generateFieldValue(field, generatedData)
+        record[field.name] = generateFieldValue(field, generatedData, entity.name)
       }
 
       rows.push(record)

@@ -84,6 +84,8 @@ export default function FieldModal({ isOpen, onClose, entityId, fieldIdToEdit }:
       newErrors.name = 'Field name is required'
     } else if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name.trim())) {
       newErrors.name = 'Must start with a letter/underscore and contain only letters, numbers, and underscores'
+    } else if (name.trim().toLowerCase() === 'id') {
+      newErrors.name = 'Every entity already has an "id" primary key'
     } else {
       // Check for uniqueness within the entity
       const isDuplicate = parentEntity.fields.some(

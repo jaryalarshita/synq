@@ -126,3 +126,17 @@ describe('generateTypeScriptInterfaces', () => {
     expect(generateTypeScriptInterfaces([orders])).toContain('FK -> (deleted entity)')
   })
 })
+
+describe('generateTypeScriptInterfaces — subset export', () => {
+  it('names a foreign-key target that is outside the exported subset', () => {
+    const users = entity('Users')
+    const orders = entity('Orders', [
+      field({ name: 'userId', type: 'foreign_key', referenceEntityId: users.id })
+    ])
+
+    const output = generateTypeScriptInterfaces([orders], [users, orders])
+
+    expect(output).toContain('FK -> Users.id')
+    expect(output).not.toContain('export interface Users')
+  })
+})

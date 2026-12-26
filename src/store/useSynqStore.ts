@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { PersistStorage } from 'zustand/middleware'
 
 /**
  * How numeric values are sampled. `uniform` spreads evenly across the range;
@@ -86,6 +87,8 @@ interface SynqState {
   entities: Entity[]
   generatedData: Record<string, any[]>
   isGenerating: boolean
+  /** False when the browser refused to save the rows, so a reload loses them. */
+  isDataSaved: boolean
   chaosConfig: ChaosConfig
   addEntity: (name: string) => void
   updateEntityName: (id: string, name: string) => void
@@ -104,6 +107,54 @@ interface SynqState {
   clearRequestLog: () => void
   activeTab: WorkspaceTab
   setActiveTab: (tab: WorkspaceTab) => void
+}
+
+type PersistedState = Pick<
+  SynqState,
+  'entities' | 'generatedData' | 'chaosConfig' | 'requestLog' | 'activeTab'
+>
+
+/**
+ * localStorage holds roughly 5M characters, which a large dataset can exceed.
+ * Rows can be regenerated but a schema can't, so when the full state doesn't
+ * fit, everything except the rows is saved and the UI is told about it.
+ */
+const quotaSafeStorage: PersistStorage<PersistedState> = {
+  getItem: (name) => {
+    const raw = localStorage.getItem(name)
+    return raw ? JSON.parse(raw) : null
+  },
+  setItem: (name, value) => {
+    let saved = true
+    try {
+      localStorage.setItem(name, JSON.stringify(value))
+    } catch {
+      saved = false
+      try {
+        const withoutRows = { ...value, state: { ...value.state, generatedData: {} } }
+        localStorage.setItem(name, JSON.stringify(withoutRows))
+      } catch {
+        // Storage is unavailable altogether; keep working in memory.
+      }
+    }
+    // Deferred because this can run while the store is still being created.
+    queueMicrotask(() => {
+      if (useSynqStore.getState().isDataSaved !== saved) {
+        useSynqStore.setState({ isDataSaved: saved })
+      }
+    })
+  },
+  removeItem: (name) => localStorage.removeItem(name)
+}
+
+/** Applies `update` to a copy of every generated row of one entity. */
+function mapRows(
+  generatedData: Record<string, any[]>,
+  entityId: string,
+  update: (row: any) => any
+): Record<string, any[]> {
+  const rows = generatedData[entityId]
+  return rows ? { ...generatedData, [entityId]: rows.map(update) } : generatedData
 }
 
 export const useSynqStore = create<SynqState>()(
@@ -183,28 +234,56 @@ export const useSynqStore = create<SynqState>()(
         )
       })),
 
-      updateField: (entityId, fieldId, updatedField) => set((state) => ({
-        entities: state.entities.map((ent) =>
-          ent.id === entityId
-            ? {
-                ...ent,
-                fields: ent.fields.map((f) =>
-                  f.id === fieldId ? { ...f, ...updatedField } as SchemaField : f
-                )
-              }
-            : ent
-        )
-      })),
+      updateField: (entityId, fieldId, updatedField) => set((state) => {
+        const oldName = state.entities
+          .find((ent) => ent.id === entityId)
+          ?.fields.find((f) => f.id === fieldId)?.name
+        const newName = updatedField.name
 
-      deleteField: (entityId, fieldId) => set((state) => ({
-        entities: state.entities.map((ent) =>
-          ent.id === entityId
-            ? { ...ent, fields: ent.fields.filter((f) => f.id !== fieldId) }
-            : ent
-        )
-      })),
+        // Rows are keyed by field name, so a rename has to move their values
+        const generatedData =
+          oldName !== undefined && newName !== undefined && newName !== oldName
+            ? mapRows(state.generatedData, entityId, ({ [oldName]: value, ...rest }) => ({
+                ...rest,
+                [newName]: value
+              }))
+            : state.generatedData
+
+        return {
+          generatedData,
+          entities: state.entities.map((ent) =>
+            ent.id === entityId
+              ? {
+                  ...ent,
+                  fields: ent.fields.map((f) =>
+                    f.id === fieldId ? { ...f, ...updatedField } as SchemaField : f
+                  )
+                }
+              : ent
+          )
+        }
+      }),
+
+      deleteField: (entityId, fieldId) => set((state) => {
+        const name = state.entities
+          .find((ent) => ent.id === entityId)
+          ?.fields.find((f) => f.id === fieldId)?.name
+
+        return {
+          generatedData:
+            name !== undefined
+              ? mapRows(state.generatedData, entityId, ({ [name]: _removed, ...rest }) => rest)
+              : state.generatedData,
+          entities: state.entities.map((ent) =>
+            ent.id === entityId
+              ? { ...ent, fields: ent.fields.filter((f) => f.id !== fieldId) }
+              : ent
+          )
+        }
+      }),
 
       isGenerating: false,
+      isDataSaved: true,
       chaosConfig: DEFAULT_CHAOS_CONFIG,
 
       updateChaosConfig: (patch) => set((state) => {
@@ -262,6 +341,19 @@ export const useSynqStore = create<SynqState>()(
     }),
     {
       name: 'synq-storage',
+      storage: quotaSafeStorage,
+      version: 1,
+      // v0 allowed a field named "id", which collided with the primary key
+      migrate: (persisted) => {
+        const state = persisted as PersistedState
+        return {
+          ...state,
+          entities: (state.entities ?? []).map((ent) => ({
+            ...ent,
+            fields: ent.fields.filter((f) => f.name.toLowerCase() !== 'id')
+          }))
+        }
+      },
       // Only persist the schema/data itself, not transient UI flags
       partialize: (state) => ({
         entities: state.entities,

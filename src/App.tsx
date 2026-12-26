@@ -12,6 +12,7 @@ export default function App() {
     entities,
     generatedData,
     isGenerating,
+    isDataSaved,
     setGeneratedData,
     clearGeneratedData,
     setIsGenerating,
@@ -183,6 +184,16 @@ export default function App() {
               <div className="error-banner animate-fadeIn">
                 <AlertCircle size={18} />
                 <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {!isDataSaved && (
+              <div className="error-banner animate-fadeIn" role="status">
+                <AlertCircle size={18} />
+                <span>
+                  This dataset is too large for browser storage. You can still use and export it, but
+                  it will be gone after a reload. Your schema is saved.
+                </span>
               </div>
             )}
 

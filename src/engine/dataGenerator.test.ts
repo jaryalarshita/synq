@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { faker } from '@faker-js/faker'
 import { getGenerationOrder, generateSyntheticData } from './dataGenerator'
 import type { Entity, SchemaField } from '../store/useSynqStore'
 
@@ -196,5 +197,35 @@ describe('generateSyntheticData', () => {
     b.fields.push(field({ name: 'aId', type: 'foreign_key', referenceEntityId: a.id }))
 
     expect(() => generateSyntheticData([a, b], 5)).toThrow(/Circular reference detected/)
+  })
+})
+
+describe('generateSyntheticData — name heuristics', () => {
+  function sample(entityName: string, fieldName: string, type: SchemaField['type'] = 'string') {
+    const ent = entity(entityName, [field({ name: fieldName, type })])
+    return generateSyntheticData([ent], 40)[ent.id].map((row) => row[fieldName])
+  }
+
+  it('does not match keywords buried inside other words', () => {
+    // "hotel" contains "tel" but is not a phone number
+    expect(sample('Bookings', 'hotel').some((v) => /\d{3}.*\d{4}/.test(v))).toBe(false)
+    expect(sample('Stats', 'percentage', 'number').every((v) => v >= 0 && v <= 100)).toBe(true)
+  })
+
+  it('generates cities, not street addresses, for city fields', () => {
+    expect(sample('Users', 'city').some((v) => /\d/.test(v))).toBe(false)
+  })
+
+  it('generates product names from the field or the table name', () => {
+    const products = new Set(faker.definitions.commerce.product_name.product)
+    const isProduct = (v: string) => [...products].some((p) => v.endsWith(p))
+
+    expect(sample('Orders', 'product_name').every(isProduct)).toBe(true)
+    expect(sample('Orders', 'productName').every(isProduct)).toBe(true)
+    expect(sample('Products', 'name').every(isProduct)).toBe(true)
+  })
+
+  it('generates file names with an extension', () => {
+    expect(sample('Uploads', 'file_name').every((v) => /\.\w+$/.test(v))).toBe(true)
   })
 })

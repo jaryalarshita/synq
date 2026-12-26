@@ -35,7 +35,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 * **Routing Interceptor**: Dispatch simulated HTTP queries against generated datasets inside the browser using standard routes:
   * `GET /api/[entity]` (supports pagination: `?limit=10&page=2`, global searches `?search=john`, and exact column filters `?role=admin`)
   * `GET /api/[entity]/:id` (record primary-key lookups)
-  * `POST /api/[entity]` (validates JSON payload format/types, injects new UUID, appends records to local state, and returns `201 Created`)
+  * `POST /api/[entity]` (validates JSON payload format/types, required fields, and foreign-key references, injects new UUID, appends records to local state, and returns `201 Created`)
 * **Timing & Latency**: Simulates network response times (80ms - 240ms delay) using performance timers.
 * **Code Generator**: Outputs ready-to-adapt client snippets for the selected endpoint — see *Multi-Language Code Export* below.
 
@@ -186,7 +186,6 @@ synq/
 ├── src/
 │   ├── main.tsx         # React mounting entry point
 │   ├── App.tsx          # Router layout shell, Navbar, tab panes
-│   ├── index.css        # Reset styles and utility variables
 │   ├── style.css        # Monochromatic design system & responsive theme
 │   ├── components/
 │   │   ├── SchemaBuilder/

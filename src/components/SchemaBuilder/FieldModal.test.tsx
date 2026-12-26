@@ -259,3 +259,16 @@ describe('FieldModal — regex pattern', () => {
     expect(currentFields().find((f) => f.name === 'sku')?.pattern).toBeUndefined()
   })
 })
+
+describe('FieldModal — reserved id', () => {
+  it('rejects a field named id in any casing', async () => {
+    const user = userEvent.setup()
+    render(<FieldModal isOpen onClose={vi.fn()} entityId="a" />)
+
+    await user.type(screen.getByLabelText('Field Name'), 'ID')
+    await user.click(screen.getByRole('button', { name: 'Add Field' }))
+
+    expect(screen.getByText(/already has an "id" primary key/)).toBeInTheDocument()
+    expect(currentFields()).toHaveLength(1)
+  })
+})

@@ -172,3 +172,22 @@ describe('ExportModal — TypeScript interfaces', () => {
     expect(exportToSQL).not.toHaveBeenCalled()
   })
 })
+
+describe('ExportModal — single-table foreign keys', () => {
+  it('keeps the target name when only the child table is exported', async () => {
+    const user = userEvent.setup()
+    useSynqStore.setState({
+      entities: [
+        { id: 'p', name: 'Parents', fields: [] },
+        { id: 'c', name: 'Kids', fields: [{ id: 'f', name: 'parentId', type: 'foreign_key', referenceEntityId: 'p' }] }
+      ],
+      generatedData: {}
+    })
+    render(<ExportModal isOpen onClose={vi.fn()} activeEntityId="c" />)
+
+    await user.click(screen.getByText('TypeScript'))
+    await user.click(screen.getByText('Download Files'))
+
+    expect((exportToFile as any).mock.calls[0][0]).toContain('FK -> Parents.id')
+  })
+})

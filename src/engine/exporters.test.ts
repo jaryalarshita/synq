@@ -142,3 +142,16 @@ describe('exportToSQL', () => {
     expect(text.match(/INSERT INTO users/g)).toHaveLength(3) // 500 + 500 + 1
   })
 })
+
+describe('exportToSQL — reserved words', () => {
+  it('quotes reserved table and column names but leaves ordinary ones bare', async () => {
+    const order = entity('Order', [
+      field({ name: 'group', type: 'string' }),
+      field({ name: 'userId', type: 'string' })
+    ])
+
+    exportToSQL([order], { [order.id]: [{ id: 'o1', group: 'a', userId: 'b' }] }, 'o.sql')
+
+    expect(await lastDownloadText()).toContain('INSERT INTO "order" (id, "group", userId) VALUES')
+  })
+})

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   useSynqStore,
   DEFAULT_CHAOS_CONFIG,
@@ -278,5 +278,80 @@ describe('useSynqStore active tab', () => {
 
     const persisted = JSON.parse(localStorage.getItem('synq-storage') || '{}')
     expect(persisted.state.activeTab).toBe('api')
+  })
+})
+
+describe('useSynqStore field changes on generated rows', () => {
+  beforeEach(() => {
+    useSynqStore.setState({
+      entities: [{ id: 'u', name: 'Users', fields: [{ id: 'f', name: 'city', type: 'string' }] }],
+      generatedData: { u: [{ id: 'u1', city: 'Oslo' }] }
+    })
+  })
+
+  it('moves row values to the new name when a field is renamed', () => {
+    useSynqStore.getState().updateField('u', 'f', { name: 'town' })
+
+    expect(useSynqStore.getState().generatedData.u).toEqual([{ id: 'u1', town: 'Oslo' }])
+  })
+
+  it('leaves rows alone when the name is unchanged', () => {
+    useSynqStore.getState().updateField('u', 'f', { name: 'city', pattern: 'x' })
+
+    expect(useSynqStore.getState().generatedData.u).toEqual([{ id: 'u1', city: 'Oslo' }])
+  })
+
+  it('removes row values when a field is deleted', () => {
+    useSynqStore.getState().deleteField('u', 'f')
+
+    expect(useSynqStore.getState().generatedData.u).toEqual([{ id: 'u1' }])
+  })
+})
+
+describe('useSynqStore persistence', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the schema and flags the rows as unsaved when storage is full', async () => {
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (value.length > 2000) throw new DOMException('full', 'QuotaExceededError')
+      realSetItem(key, value)
+    })
+    useSynqStore.getState().addEntity('Users')
+
+    const rows = [{ id: 'x'.repeat(3000) }]
+    expect(() => useSynqStore.getState().setGeneratedData({ u: rows })).not.toThrow()
+    await Promise.resolve()
+
+    expect(useSynqStore.getState().generatedData.u).toEqual(rows)
+    expect(useSynqStore.getState().isDataSaved).toBe(false)
+    const persisted = JSON.parse(localStorage.getItem('synq-storage')!)
+    expect(persisted.state.entities[0].name).toBe('Users')
+    expect(persisted.state.generatedData).toEqual({})
+
+    useSynqStore.getState().clearGeneratedData()
+    await Promise.resolve()
+    expect(useSynqStore.getState().isDataSaved).toBe(true)
+  })
+
+  it('drops a colliding "id" field from schemas saved by older versions', async () => {
+    localStorage.setItem('synq-storage', JSON.stringify({
+      version: 0,
+      state: {
+        entities: [{ id: 'o', name: 'Orders', fields: [
+          { id: 'f1', name: 'id', type: 'number' },
+          { id: 'f2', name: 'total', type: 'number' }
+        ] }],
+        generatedData: { o: [{ id: 'o1', total: 5 }] }
+      }
+    }))
+
+    await useSynqStore.persist.rehydrate()
+
+    const { entities, generatedData } = useSynqStore.getState()
+    expect(entities[0].fields.map((f) => f.name)).toEqual(['total'])
+    expect(generatedData.o).toEqual([{ id: 'o1', total: 5 }])
   })
 })

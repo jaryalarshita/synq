@@ -252,14 +252,33 @@ export async function simulateApiRequest(
         }
       }
 
+      if (parsedBody === null || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+        return {
+          status: 400,
+          statusText: 'Bad Request',
+          data: { error: 'Request body must be a JSON object.' },
+          timeMs: Math.round(performance.now() - startTime)
+        }
+      }
+
       // Basic validation checks
       const validationErrors: Record<string, string> = {}
       
       for (const field of entity.fields) {
         const fieldVal = parsedBody[field.name]
 
-        // Type checking: check basic formatting
-        if (fieldVal !== undefined && fieldVal !== null) {
+        // The schema has no notion of a nullable field, so all are required
+        if (fieldVal === undefined || fieldVal === null) {
+          validationErrors[field.name] = 'Field is required'
+        } else {
+          if (field.type === 'foreign_key') {
+            const target = entities.find((ent) => ent.id === field.referenceEntityId)
+            const targetRows = target ? generatedData[target.id] || [] : []
+            if (!targetRows.some((row) => row.id === fieldVal)) {
+              validationErrors[field.name] =
+                `No ${target?.name ?? 'referenced'} record exists with ID '${fieldVal}'`
+            }
+          }
           if (field.type === 'email' && typeof fieldVal === 'string') {
             if (!fieldVal.includes('@')) {
               validationErrors[field.name] = 'Invalid email formatting'
@@ -294,10 +313,9 @@ export async function simulateApiRequest(
         id: crypto.randomUUID() // Standard random identifier
       }
 
-      // Set properties, mapping omitted values to null/defaults
+      // Copy only schema fields, so unknown properties are dropped
       for (const field of entity.fields) {
-        const val = parsedBody[field.name]
-        newRecord[field.name] = val !== undefined ? val : null
+        newRecord[field.name] = parsedBody[field.name]
       }
 
       // Persist record to store

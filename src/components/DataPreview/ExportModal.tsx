@@ -56,7 +56,7 @@ export default function ExportModal({ isOpen, onClose, activeEntityId }: ExportM
       // entity's interface and 'all' exports the whole module.
       const target = scope === 'active' ? [activeEntity] : entities
       const fileName = scope === 'active' ? `${activeEntity.name.toLowerCase()}.ts` : `${datasetName}.ts`
-      exportToFile(generateTypeScriptInterfaces(target), fileName, 'text/plain;charset=utf-8;')
+      exportToFile(generateTypeScriptInterfaces(target, entities), fileName, 'text/plain;charset=utf-8;')
     } else if (format === 'sql') {
       if (scope === 'active') {
         exportToSQL([activeEntity], generatedData, `${activeEntity.name.toLowerCase()}_data.sql`)
