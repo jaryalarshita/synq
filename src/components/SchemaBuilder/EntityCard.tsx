@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Edit2, Trash2, Plus, ArrowRight } from 'lucide-react'
-import { useSynqStore } from '../../store/useSynqStore'
+import { MAX_ROWS_PER_ENTITY, useSynqStore } from '../../store/useSynqStore'
 import type { Entity } from '../../store/useSynqStore'
 
 interface EntityCardProps {
@@ -10,7 +10,7 @@ interface EntityCardProps {
 }
 
 export default function EntityCard({ entity, onAddFieldClick, onEditFieldClick }: EntityCardProps) {
-  const { entities, updateEntityName, deleteEntity, deleteField } = useSynqStore()
+  const { entities, updateEntityName, updateEntityRowCount, deleteEntity, deleteField } = useSynqStore()
   
   const [isEditingName, setIsEditingName] = useState(false)
   const [nameInput, setNameInput] = useState(entity.name)
@@ -72,6 +72,14 @@ export default function EntityCard({ entity, onAddFieldClick, onEditFieldClick }
       setIsEditingName(false)
       setNameError('')
     }
+  }
+
+  const handleRowCountChange = (raw: string) => {
+    const value = parseInt(raw)
+    updateEntityRowCount(
+      entity.id,
+      isNaN(value) ? undefined : Math.min(MAX_ROWS_PER_ENTITY, Math.max(1, value))
+    )
   }
 
   const getTargetEntityName = (referenceId?: string) => {
@@ -160,6 +168,20 @@ export default function EntityCard({ entity, onAddFieldClick, onEditFieldClick }
 
       {/* Entity Footer */}
       <div className="entity-footer">
+        <div className="control-group entity-row-count">
+          <label htmlFor={`row-count-${entity.id}`}>Rows to generate</label>
+          <input
+            id={`row-count-${entity.id}`}
+            type="number"
+            min="1"
+            max={MAX_ROWS_PER_ENTITY}
+            className="form-input record-count-input"
+            placeholder="Default"
+            title="Leave blank to use the default count from Data Preview"
+            value={entity.rowCount ?? ''}
+            onChange={(e) => handleRowCountChange(e.target.value)}
+          />
+        </div>
         <button 
           className="btn btn-secondary add-field-btn" 
           onClick={() => onAddFieldClick(entity.id)}

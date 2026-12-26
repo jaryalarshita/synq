@@ -5,7 +5,7 @@ import DataGrid from './components/DataPreview/DataGrid'
 import ExportModal from './components/DataPreview/ExportModal'
 import EndpointRunner from './components/APIMockSandbox/EndpointRunner'
 import TrafficDashboard from './components/Observability/TrafficDashboard'
-import { useSynqStore } from './store/useSynqStore'
+import { DEFAULT_ROW_COUNT, MAX_ROWS_PER_ENTITY, MAX_SEED, useSynqStore } from './store/useSynqStore'
 
 export default function App() {
   const {
@@ -13,6 +13,8 @@ export default function App() {
     generatedData,
     isGenerating,
     isDataSaved,
+    seed,
+    setSeed,
     setGeneratedData,
     clearGeneratedData,
     setIsGenerating,
@@ -20,7 +22,7 @@ export default function App() {
     setActiveTab
   } = useSynqStore()
 
-  const [recordCount, setRecordCount] = useState(100)
+  const [recordCount, setRecordCount] = useState(DEFAULT_ROW_COUNT)
   const [errorMsg, setErrorMsg] = useState('')
   const [selectedPreviewEntityId, setSelectedPreviewEntityId] = useState<string | null>(null)
   const [isExportOpen, setIsExportOpen] = useState(false)
@@ -32,6 +34,8 @@ export default function App() {
     ? selectedPreviewEntityId
     : entities[0]?.id ?? null
 
+  const everyEntityHasRowCount = entities.every((ent) => ent.rowCount !== undefined)
+
   const handleGenerate = () => {
     setErrorMsg('')
     setIsGenerating(true)
@@ -41,7 +45,7 @@ export default function App() {
       try {
         // Loaded on demand so the Faker bundle stays out of the initial page load
         const { generateSyntheticData } = await import('./engine/dataGenerator')
-        const data = generateSyntheticData(entities, recordCount)
+        const data = generateSyntheticData(entities, recordCount, { seed })
         setGeneratedData(data)
         if (entities.length > 0) {
           // Select the first entity automatically for preview
@@ -133,15 +137,38 @@ export default function App() {
               {entities.length > 0 && (
                 <div className="generation-controls">
                   <div className="control-group">
-                    <label htmlFor="record-count-input">Count</label>
+                    <label htmlFor="record-count-input">Default rows</label>
                     <input
                       id="record-count-input"
                       type="number"
                       min="1"
-                      max="1000"
+                      max={MAX_ROWS_PER_ENTITY}
                       className="form-input record-count-input"
                       value={recordCount}
-                      onChange={(e) => setRecordCount(Math.min(1000, Math.max(1, parseInt(e.target.value) || 1)))}
+                      onChange={(e) => setRecordCount(Math.min(MAX_ROWS_PER_ENTITY, Math.max(1, parseInt(e.target.value) || 1)))}
+                      disabled={isGenerating || everyEntityHasRowCount}
+                      title={
+                        everyEntityHasRowCount
+                          ? 'Every table sets its own row count in the Schema Builder'
+                          : 'Used by tables without their own row count'
+                      }
+                    />
+                  </div>
+                  <div className="control-group">
+                    <label htmlFor="seed-input">Seed</label>
+                    <input
+                      id="seed-input"
+                      type="number"
+                      min="0"
+                      max={MAX_SEED}
+                      className="form-input record-count-input seed-input"
+                      placeholder="Random"
+                      title="The same seed and schema always generate the same data"
+                      value={seed ?? ''}
+                      onChange={(e) => {
+                        const value = parseInt(e.target.value)
+                        setSeed(isNaN(value) ? null : Math.min(MAX_SEED, Math.max(0, value)))
+                      }}
                       disabled={isGenerating}
                     />
                   </div>

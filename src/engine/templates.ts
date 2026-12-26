@@ -10,7 +10,7 @@ export interface SchemaTemplate {
   key: string
   title: string
   description: string
-  entities: { name: string; fields: TemplateField[] }[]
+  entities: { name: string; rowCount: number; fields: TemplateField[] }[]
 }
 
 const fk = (name: string, references: string): TemplateField => ({ name, type: 'foreign_key', references })
@@ -36,6 +36,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
     entities: [
       {
         name: 'Customers',
+        rowCount: 100,
         fields: [
           { name: 'full_name', type: 'string' },
           { name: 'email', type: 'email' },
@@ -45,6 +46,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Products',
+        rowCount: 50,
         fields: [
           { name: 'name', type: 'string' },
           { name: 'sku', type: 'string', pattern: '[A-Z]{3}-[0-9]{4}' },
@@ -55,6 +57,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Orders',
+        rowCount: 300,
         fields: [
           fk('customer_id', 'Customers'),
           choice('status', { delivered: 65, shipped: 15, pending: 12, cancelled: 8 }),
@@ -63,6 +66,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Order_Items',
+        rowCount: 800,
         fields: [
           fk('order_id', 'Orders'),
           fk('product_id', 'Products'),
@@ -78,6 +82,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
     entities: [
       {
         name: 'Customers',
+        rowCount: 100,
         fields: [
           { name: 'full_name', type: 'string' },
           { name: 'email', type: 'email' },
@@ -87,6 +92,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Accounts',
+        rowCount: 150,
         fields: [
           fk('customer_id', 'Customers'),
           { name: 'account_number', type: 'string', pattern: '[0-9]{10}' },
@@ -100,6 +106,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Transactions',
+        rowCount: 800,
         fields: [
           fk('account_id', 'Accounts'),
           { name: 'merchant', type: 'string' },
@@ -118,6 +125,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
     entities: [
       {
         name: 'Patients',
+        rowCount: 200,
         fields: [
           { name: 'full_name', type: 'string' },
           { name: 'age', type: 'number' },
@@ -127,6 +135,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Doctors',
+        rowCount: 20,
         fields: [
           { name: 'full_name', type: 'string' },
           { name: 'email', type: 'email' },
@@ -135,6 +144,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Appointments',
+        rowCount: 500,
         fields: [
           fk('patient_id', 'Patients'),
           fk('doctor_id', 'Doctors'),
@@ -152,6 +162,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
     entities: [
       {
         name: 'Users',
+        rowCount: 100,
         fields: [
           { name: 'username', type: 'string' },
           { name: 'email', type: 'email' },
@@ -161,6 +172,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Posts',
+        rowCount: 300,
         fields: [
           fk('author_id', 'Users'),
           { name: 'content', type: 'string' },
@@ -170,6 +182,7 @@ export const SCHEMA_TEMPLATES: SchemaTemplate[] = [
       },
       {
         name: 'Comments',
+        rowCount: 900,
         fields: [
           fk('post_id', 'Posts'),
           fk('author_id', 'Users'),
@@ -191,6 +204,7 @@ export function instantiateTemplate(template: SchemaTemplate): Entity[] {
   return template.entities.map((ent) => ({
     id: idByName.get(ent.name)!,
     name: ent.name,
+    rowCount: ent.rowCount,
     fields: ent.fields.map(({ references, ...field }) => ({
       ...field,
       id: crypto.randomUUID(),

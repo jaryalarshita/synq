@@ -35,7 +35,16 @@ export interface Entity {
   id: string
   name: string
   fields: SchemaField[]
+  /** Rows to generate for this table; unset uses the default count. */
+  rowCount?: number
 }
+
+export const DEFAULT_ROW_COUNT = 100
+
+/** Upper bound on generated rows per table. */
+export const MAX_ROWS_PER_ENTITY = 1000
+
+export const MAX_SEED = 4294967295 // Faker's generator takes a 32-bit seed
 
 /** HTTP statuses the chaos engine can inject into a mock response. */
 export type ChaosErrorStatus = 500 | 429 | 404
@@ -87,6 +96,9 @@ interface SynqState {
   entities: Entity[]
   generatedData: Record<string, any[]>
   isGenerating: boolean
+  /** Makes generation repeatable; null produces different data every time. */
+  seed: number | null
+  setSeed: (seed: number | null) => void
   /** False when the browser refused to save the rows, so a reload loses them. */
   isDataSaved: boolean
   chaosConfig: ChaosConfig
@@ -94,6 +106,7 @@ interface SynqState {
   loadSchema: (entities: Entity[], generatedData?: Record<string, any[]>) => void
   addEntity: (name: string) => void
   updateEntityName: (id: string, name: string) => void
+  updateEntityRowCount: (id: string, rowCount: number | undefined) => void
   deleteEntity: (id: string) => void
   addField: (entityId: string, field: Omit<SchemaField, 'id'>) => void
   updateField: (entityId: string, fieldId: string, updatedField: Partial<SchemaField>) => void
@@ -113,7 +126,7 @@ interface SynqState {
 
 type PersistedState = Pick<
   SynqState,
-  'entities' | 'generatedData' | 'chaosConfig' | 'requestLog' | 'activeTab'
+  'entities' | 'generatedData' | 'chaosConfig' | 'requestLog' | 'activeTab' | 'seed'
 >
 
 /**
@@ -177,6 +190,12 @@ export const useSynqStore = create<SynqState>()(
       updateEntityName: (id, name) => set((state) => ({
         entities: state.entities.map((ent) =>
           ent.id === id ? { ...ent, name } : ent
+        )
+      })),
+
+      updateEntityRowCount: (id, rowCount) => set((state) => ({
+        entities: state.entities.map((ent) =>
+          ent.id === id ? { ...ent, rowCount } : ent
         )
       })),
 
@@ -288,6 +307,10 @@ export const useSynqStore = create<SynqState>()(
 
       isGenerating: false,
       isDataSaved: true,
+
+      seed: null,
+      setSeed: (seed) => set({ seed }),
+
       chaosConfig: DEFAULT_CHAOS_CONFIG,
 
       updateChaosConfig: (patch) => set((state) => {
@@ -364,7 +387,8 @@ export const useSynqStore = create<SynqState>()(
         generatedData: state.generatedData,
         chaosConfig: state.chaosConfig,
         requestLog: state.requestLog,
-        activeTab: state.activeTab
+        activeTab: state.activeTab,
+        seed: state.seed
       })
     }
   )

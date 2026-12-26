@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { faker } from '@faker-js/faker'
 import { getGenerationOrder, generateSyntheticData } from './dataGenerator'
 import type { Entity, SchemaField } from '../store/useSynqStore'
@@ -227,5 +227,53 @@ describe('generateSyntheticData — name heuristics', () => {
 
   it('generates file names with an extension', () => {
     expect(sample('Uploads', 'file_name').every((v) => /\.\w+$/.test(v))).toBe(true)
+  })
+})
+
+describe('generateSyntheticData — seed and row counts', () => {
+  const users = entity('Users', [
+    field({ name: 'full_name', type: 'string' }),
+    field({ name: 'joined', type: 'date' }),
+    field({ name: 'sku', type: 'string', pattern: '[A-Z]{5}' }),
+    field({ name: 'role', type: 'enum', options: ['a', 'b'], weights: [1, 1] }),
+    field({ name: 'score', type: 'number', distribution: { kind: 'normal', mean: 500, stdDev: 90 } })
+  ])
+  const orders = entity('Orders', [
+    field({ name: 'userId', type: 'foreign_key', referenceEntityId: users.id })
+  ])
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('repeats every value for the same seed, even on a different day', () => {
+    vi.useFakeTimers({ now: new Date('2026-03-01') })
+    const first = generateSyntheticData([users, orders], 30, { seed: 42 })
+    vi.setSystemTime(new Date('2027-09-15'))
+
+    expect(generateSyntheticData([users, orders], 30, { seed: 42 })).toEqual(first)
+    expect(generateSyntheticData([users, orders], 30, { seed: 43 })).not.toEqual(first)
+  })
+
+  it('goes back to random data once the seed is removed', () => {
+    generateSyntheticData([users], 5, { seed: 42 })
+    const a = generateSyntheticData([users], 5)
+    generateSyntheticData([users], 5, { seed: 42 })
+    const b = generateSyntheticData([users], 5)
+
+    expect(a).not.toEqual(b)
+  })
+
+  it('treats 0 as a real seed', () => {
+    expect(generateSyntheticData([users], 5, { seed: 0 })).toEqual(
+      generateSyntheticData([users], 5, { seed: 0 })
+    )
+  })
+
+  it('uses a table\'s own row count over the default', () => {
+    const data = generateSyntheticData([{ ...users, rowCount: 3 }, orders], 8)
+
+    expect(data[users.id]).toHaveLength(3)
+    expect(data[orders.id]).toHaveLength(8)
   })
 })

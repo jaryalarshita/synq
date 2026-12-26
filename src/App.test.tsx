@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 import { useSynqStore } from './store/useSynqStore'
 
@@ -27,5 +27,22 @@ describe('App — data preview selection', () => {
     render(<App />)
 
     expect(screen.getByText('Oslo')).toBeInTheDocument()
+  })
+})
+
+describe('App — seed', () => {
+  it('stores the seed and treats blank as random', () => {
+    useSynqStore.setState({
+      activeTab: 'data', seed: null, generatedData: {},
+      entities: [{ id: 'u', name: 'Users', fields: [] }]
+    })
+    render(<App />)
+    const input = screen.getByLabelText('Seed')
+
+    fireEvent.change(input, { target: { value: '42' } })
+    expect(useSynqStore.getState().seed).toBe(42)
+
+    fireEvent.change(input, { target: { value: '' } })
+    expect(useSynqStore.getState().seed).toBeNull()
   })
 })

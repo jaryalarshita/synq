@@ -22,6 +22,8 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 ### 2. Relational Synthetic Data Engine
 * **Topological Sort**: Evaluates database schema dependency hierarchies to generate parent records before children, preventing foreign-key constraints violations.
 * **Cycle Detection**: Identifies circular references (loops) and alerts the user with descriptive warnings.
+* **Repeatable Output**: Set a seed to get identical data from the same schema every time.
+* **Per-Table Row Counts**: Give each table its own size (up to 1,000 rows), or leave it on the default.
 * **Smart Data Generator**: Leverages `@faker-js/faker` combined with smart name-matching filters (e.g. fields named "email" produce email templates; "age" yields numbers between 18-80) to produce highly realistic data mockups.
 
 ### 3. Interactive Data Grid & Exporters
@@ -30,7 +32,7 @@ Built with **React, Vite, and Zustand**, Synq features a premium dark-mode, glas
 * **Format Exporters**:
   * **JSON**: Pretty-printed file download of datasets.
   * **CSV**: Generates escaped flat CSV files (seperate files triggered sequentially for multi-table scopes).
-  * **SQL**: Downloader for SQL `INSERT INTO` statements chunked by 500 lines, keeping insertions topologically sorted.
+  * **SQL**: One script with `CREATE TABLE` statements (primary and foreign keys included) and `INSERT INTO` statements chunked by 500 rows, topologically sorted so it runs on an empty Postgres or SQLite database.
 
 ### 4. REST API Mock Sandbox
 * **Routing Interceptor**: Dispatch simulated HTTP queries against generated datasets inside the browser using standard routes:

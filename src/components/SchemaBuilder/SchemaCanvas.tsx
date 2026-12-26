@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { Plus, Database, Loader2, Sparkles, Trash2 } from 'lucide-react'
-import { useSynqStore } from '../../store/useSynqStore'
+import { DEFAULT_ROW_COUNT, useSynqStore } from '../../store/useSynqStore'
 import { SAMPLE_TEMPLATE, SCHEMA_TEMPLATES, instantiateTemplate } from '../../engine/templates'
 import EntityCard from './EntityCard'
 import FieldModal from './FieldModal'
 
-const SAMPLE_ROW_COUNT = 100
-
 export default function SchemaCanvas() {
-  const { entities, addEntity, loadSchema, setActiveTab } = useSynqStore()
+  const { entities, addEntity, loadSchema, setActiveTab, seed } = useSynqStore()
 
   const [isLoadingSample, setIsLoadingSample] = useState(false)
   const [sampleError, setSampleError] = useState('')
@@ -40,7 +38,7 @@ export default function SchemaCanvas() {
     try {
       const { generateSyntheticData } = await import('../../engine/dataGenerator')
       const sample = instantiateTemplate(SAMPLE_TEMPLATE)
-      loadSchema(sample, generateSyntheticData(sample, SAMPLE_ROW_COUNT))
+      loadSchema(sample, generateSyntheticData(sample, DEFAULT_ROW_COUNT, { seed }))
       setActiveTab('data')
     } catch {
       setSampleError('Could not load the sample. Check your connection and try again.')

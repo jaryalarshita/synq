@@ -105,7 +105,7 @@ export default function ExportModal({ isOpen, onClose, activeEntityId }: ExportM
               >
                 <SqlIcon size={20} className="format-icon" />
                 <span className="format-title">SQL</span>
-                <span className="format-desc">Relational Inserts</span>
+                <span className="format-desc">Tables and inserts</span>
               </div>
               <div
                 className={`format-card ${format === 'ts' ? 'active' : ''}`}

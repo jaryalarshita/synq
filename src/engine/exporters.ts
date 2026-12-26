@@ -1,4 +1,4 @@
-import type { Entity } from '../store/useSynqStore'
+import type { Entity, SchemaField } from '../store/useSynqStore'
 import { getGenerationOrder } from './schemaGraph'
 
 /**
@@ -119,8 +119,64 @@ function formatSQLIdentifier(name: string): string {
 }
 
 /**
- * Exports generated data to a SQL file containing ordered INSERT statements.
- * It uses topological sorting (getGenerationOrder) to prevent foreign key errors.
+ * Column type for a field, limited to types that Postgres, MySQL and SQLite
+ * all accept.
+ */
+function sqlColumnType(field: SchemaField, rows: any[]): string {
+  switch (field.type) {
+    case 'uuid':
+    case 'foreign_key':
+      return 'VARCHAR(36)'
+    case 'email':
+    case 'enum':
+      return 'VARCHAR(255)'
+    case 'number': {
+      // Generated numbers are whole, but POSTed or very large ones may not
+      // fit an INTEGER column.
+      const fitsInteger = rows.every((row) => {
+        const value = Number(row[field.name] ?? 0)
+        return isNaN(value) || (Number.isInteger(value) && Math.abs(value) <= 2147483647)
+      })
+      return fitsInteger ? 'INTEGER' : 'DOUBLE PRECISION'
+    }
+    case 'currency':
+      return 'DECIMAL(18, 2)'
+    case 'date':
+      return 'DATE'
+    case 'boolean':
+      return 'BOOLEAN'
+    case 'string':
+    default:
+      return 'TEXT'
+  }
+}
+
+/** Builds the CREATE TABLE statement for one entity. */
+function createTableStatement(entity: Entity, exported: Entity[], rows: any[]): string {
+  const definitions = ['id VARCHAR(36) PRIMARY KEY']
+
+  for (const field of entity.fields) {
+    definitions.push(`${formatSQLIdentifier(field.name)} ${sqlColumnType(field, rows)}`)
+  }
+
+  for (const field of entity.fields) {
+    if (field.type !== 'foreign_key') continue
+    // A single-table export can't reference a table the file doesn't create
+    const target = exported.find((ent) => ent.id === field.referenceEntityId)
+    if (!target) continue
+    definitions.push(
+      `FOREIGN KEY (${formatSQLIdentifier(field.name)}) REFERENCES ${formatSQLIdentifier(target.name.toLowerCase())} (id)`
+    )
+  }
+
+  const tableName = formatSQLIdentifier(entity.name.toLowerCase())
+  return `CREATE TABLE IF NOT EXISTS ${tableName} (\n  ${definitions.join(',\n  ')}\n);`
+}
+
+/**
+ * Exports generated data to a SQL file that creates each table and inserts its
+ * rows. Tables are topologically sorted (getGenerationOrder) so a parent always
+ * exists before the children that reference it.
  */
 export function exportToSQL(
   entities: Entity[],
@@ -137,13 +193,12 @@ export function exportToSQL(
 
   for (const entity of orderedEntities) {
     const rows = generatedData[entity.id] || []
-    if (rows.length === 0) continue
-
     // Columns: ID + other configured field names
     const columns = ['id', ...entity.fields.map((f) => f.name)]
     const tableName = entity.name.toLowerCase()
 
     sqlStatements.push(`-- Table: ${tableName}`)
+    sqlStatements.push(createTableStatement(entity, orderedEntities, rows))
 
     // Split SQL inserts into chunks of 500 rows for query limits safety
     const chunkSize = 500

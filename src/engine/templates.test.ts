@@ -19,7 +19,7 @@ describe.each(SCHEMA_TEMPLATES)('template: $title', (template) => {
     const data = generateSyntheticData(entities, 20)
 
     for (const ent of entities) {
-      expect(data[ent.id]).toHaveLength(20)
+      expect(data[ent.id]).toHaveLength(ent.rowCount!)
       for (const field of ent.fields) {
         for (const row of data[ent.id]) {
           expect(row[field.name]).not.toBeNull()

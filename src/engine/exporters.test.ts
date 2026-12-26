@@ -155,3 +155,37 @@ describe('exportToSQL — reserved words', () => {
     expect(await lastDownloadText()).toContain('INSERT INTO "order" (id, "group", userId) VALUES')
   })
 })
+
+describe('exportToSQL — CREATE TABLE', () => {
+  const users = entity('Users', [
+    field({ name: 'email', type: 'email' }),
+    field({ name: 'score', type: 'number' })
+  ])
+  const orders = entity('Orders', [
+    field({ name: 'userId', type: 'foreign_key', referenceEntityId: users.id })
+  ])
+
+  it('creates the parent before the child, with keys', async () => {
+    exportToSQL([orders, users], { [users.id]: [{ id: 'u1', email: 'a@b.c', score: 3 }] }, 'x.sql')
+
+    const text = await lastDownloadText()
+    expect(text.indexOf('EXISTS users')).toBeLessThan(text.indexOf('EXISTS orders'))
+    expect(text).toContain('id VARCHAR(36) PRIMARY KEY')
+    expect(text).toContain('score INTEGER')
+    expect(text).toContain('FOREIGN KEY (userId) REFERENCES users (id)')
+  })
+
+  it('omits a constraint on a table the file does not create', async () => {
+    exportToSQL([orders], {}, 'x.sql')
+
+    const text = await lastDownloadText()
+    expect(text).toContain('userId VARCHAR(36)')
+    expect(text).not.toContain('REFERENCES')
+  })
+
+  it('widens a number column when a value does not fit an integer', async () => {
+    exportToSQL([users], { [users.id]: [{ id: 'u1', email: 'a@b.c', score: 1.5 }] }, 'x.sql')
+
+    expect(await lastDownloadText()).toContain('score DOUBLE PRECISION')
+  })
+})
