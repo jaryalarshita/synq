@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.DS_Store
+node_modules
+dist
+notes
+brag-output
+*.log
+*.local
+.env*
+Dockerfile
+.dockerignore
+README.md
