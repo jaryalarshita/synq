@@ -38,3 +38,25 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  docker:
+    name: Build and smoke-test image
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t synq .
+
+      - name: Start container and wait until healthy
+        run: |
+          docker run -d --name synq -p 8080:8080 synq
+          timeout 60 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" synq)" = healthy ]; do sleep 1; done'
+
+      - name: Check the app is served
+        run: curl -fsS http://localhost:8080/ | grep '<div id="root">'
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs synq

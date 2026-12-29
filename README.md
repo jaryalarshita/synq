@@ -171,6 +171,16 @@ capabilities this version doesn't need.
    npm run build
    ```
 
+### Run with Docker
+No Node.js needed:
+```bash
+docker build -t synq .
+docker run --rm -p 8080:8080 synq
+```
+Then open http://localhost:8080. The image is built in two stages: Node compiles the app,
+and only the static files are copied into a non-root nginx image. CI builds the image and
+checks that the container serves the app.
+
 ### Testing & Linting
 ```bash
 npm test        # Run the Vitest suite once
